@@ -20,12 +20,14 @@ from enum import Flag
 import typing
 from typing import Any
 from typing import Callable
+from typing import Dict
 from typing import Generic
 from typing import Iterable
 from typing import List
 from typing import Optional
 from typing import Protocol
 from typing import Sequence as typing_Sequence
+from typing import Set
 from typing import Tuple
 from typing import TypeVar
 from typing import Union
@@ -1376,6 +1378,48 @@ class SchemaGenerator(InvokeCreateDDLBase):
             )
         )
 
+    def _can_create_tables(self, tables):
+        """Batch version of _can_create_table for use by visit_metadata.
+
+        Returns a set of tables that should be created.
+        """
+        if not (self.checkfirst & CheckFirst.TABLES):
+            # checkfirst disabled for tables; all pass through
+            return set(tables)
+
+        # group tables by schema so each group can be queried in one round-trip
+        by_schema: Dict[Optional[str], List] = {}
+        for table in tables:
+            try:
+                self.dialect.validate_identifier(table.name)
+            except exc.IdentifierError:
+                continue
+            effective_schema = self.connection.schema_for_object(table)
+            if effective_schema:
+                try:
+                    self.dialect.validate_identifier(effective_schema)
+                except exc.IdentifierError:
+                    continue
+            by_schema.setdefault(effective_schema, []).append(table)
+
+        existing: Set[str] = set()
+        for schema_name, schema_tables in by_schema.items():
+            names = [t.name for t in schema_tables]
+            results = self.dialect.has_multi_table(
+                self.connection, names, schema=schema_name
+            )
+            existing.update(name for name, exists in results if exists)
+
+        return {
+            t
+            for t in tables
+            if (
+                not self.checkfirst
+                & (CheckFirst.TABLES if not t.is_view else CheckFirst.VIEWS)
+            )
+            or t.name not in existing
+        }
+
     def _can_create_index(self, index):
         effective_schema = self.connection.schema_for_object(index.table)
         if effective_schema:
@@ -1410,7 +1454,7 @@ class SchemaGenerator(InvokeCreateDDLBase):
             tables = list(metadata.tables.values())
 
         collection = sort_tables_and_constraints(
-            [t for t in tables if self._can_create_table(t)]
+            [t for t in self._can_create_tables(tables)]
         )
 
         seq_coll = [

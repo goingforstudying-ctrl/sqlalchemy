@@ -1,0 +1,10 @@
+.. change::
+    :tags: reflection, performance, usecase
+    :tickets: 13311
+
+    Added new methods :meth:`.Inspector.has_multi_table` and
+    :meth:`.Dialect.has_multi_table`, allowing the existence of many tables
+    to be checked in a single database round-trip.  The PostgreSQL dialect
+    includes an optimized implementation that queries ``pg_class`` with an
+    ``IN`` clause, which can significantly speed up
+    ``MetaData.create_all(checkfirst=True)`` for schemas with many tables.

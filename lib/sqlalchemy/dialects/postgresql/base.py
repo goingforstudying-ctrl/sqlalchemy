@@ -3811,11 +3811,34 @@ class PGDialect(default.DefaultDialect):
             query, schema, scope=ObjectScope.ANY
         )
 
+    @lru_cache()
+    def _has_multi_table_query(self, schema):
+        query = select(pg_catalog.pg_class.c.relname).where(
+            pg_catalog.pg_class.c.relname.in_(
+                bindparam("table_names", expanding=True)
+            ),
+            self._pg_class_relkind_condition(
+                pg_catalog.RELKINDS_ALL_TABLE_LIKE
+            ),
+        )
+        return self._pg_class_filter_scope_schema(
+            query, schema, scope=ObjectScope.ANY
+        )
+
     @reflection.cache
     def has_table(self, connection, table_name, schema=None, **kw):
         self._ensure_has_table_connection(connection)
         query = self._has_table_query(schema)
         return bool(connection.scalar(query, {"table_name": table_name}))
+
+    def has_multi_table(self, connection, table_names, schema=None, **kw):
+        self._ensure_has_table_connection(connection)
+        if not table_names:
+            return iter([])
+        query = self._has_multi_table_query(schema)
+        rows = connection.scalars(query, {"table_names": list(table_names)})
+        existing = set(rows)
+        return ((name, name in existing) for name in table_names)
 
     @reflection.cache
     def has_sequence(self, connection, sequence_name, schema=None, **kw):

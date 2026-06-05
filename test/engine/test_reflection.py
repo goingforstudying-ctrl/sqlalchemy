@@ -1068,7 +1068,8 @@ class ReflectionTest(fixtures.TestBase, ComparesTables):
         indexes"""
 
         conn = connection
-        conn.exec_driver_sql("""
+        conn.exec_driver_sql(
+            """
             CREATE TABLE book (
                 id INTEGER NOT NULL,
                 title VARCHAR(100) NOT NULL,
@@ -1076,7 +1077,8 @@ class ReflectionTest(fixtures.TestBase, ComparesTables):
                 series_id INTEGER,
                 UNIQUE(series, series_id),
                 PRIMARY KEY(id)
-            )""")
+            )"""
+        )
 
         book = Table("book", metadata, autoload_with=connection)
         assert book.primary_key.contains_column(book.c.id)
@@ -1105,7 +1107,8 @@ class ReflectionTest(fixtures.TestBase, ComparesTables):
         """test reflection of a composite primary key"""
 
         conn = connection
-        conn.exec_driver_sql("""
+        conn.exec_driver_sql(
+            """
             CREATE TABLE book (
                 id INTEGER NOT NULL,
                 isbn VARCHAR(50) NOT NULL,
@@ -1114,7 +1117,8 @@ class ReflectionTest(fixtures.TestBase, ComparesTables):
                 series_id INTEGER NOT NULL,
                 UNIQUE(series, series_id),
                 PRIMARY KEY(id, isbn)
-            )""")
+            )"""
+        )
         book = Table("book", metadata, autoload_with=connection)
         assert book.primary_key.contains_column(book.c.id)
         assert book.primary_key.contains_column(book.c.isbn)
@@ -1623,6 +1627,19 @@ class CreateDropTest(fixtures.TablesTest):
         assert not insp.has_table("items")
         assert "items" not in insp.get_table_names()
 
+    def test_has_multi_table_and_table_names(self, connection):
+        """establish that has_multi_table is consistent w/ get_table_names"""
+        metadata = self.tables_test_metadata
+        metadata.create_all(bind=connection)
+        insp = inspect(connection)
+
+        result = insp.has_multi_table(["items", "nonexistent"])
+        is_true(result["items"])
+        is_false(result["nonexistent"])
+
+        result = insp.has_multi_table([])
+        eq_(result, {})
+
 
 class SchemaManipulationTest(fixtures.TestBase):
     __sparse_driver_backend__ = True
@@ -2038,13 +2055,15 @@ class ReverseCasingReflectTest(fixtures.TestBase, AssertsCompiledSQL):
     @testing.requires.denormalized_names
     def setup_test(self):
         with testing.db.begin() as conn:
-            conn.exec_driver_sql("""
+            conn.exec_driver_sql(
+                """
             CREATE TABLE weird_casing(
                     col1 char(20),
                     "Col2" char(20),
                     "col3" char(20)
             )
-            """)
+            """
+            )
 
     @testing.requires.denormalized_names
     def teardown_test(self):

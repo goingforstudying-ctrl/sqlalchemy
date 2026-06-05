@@ -1913,6 +1913,39 @@ class Dialect(EventTarget):
 
         raise NotImplementedError()
 
+    def has_multi_table(
+        self,
+        connection: Connection,
+        table_names: Sequence[str],
+        schema: Optional[str] = None,
+        **kw: Any,
+    ) -> Iterable[Tuple[str, bool]]:
+        """For internal dialect use, check the existence of multiple tables
+        or views in the database.
+
+        Given a :class:`_engine.Connection` object and a sequence of
+        ``table_names``, return an iterable of ``(table_name, exists)`` pairs.
+
+        The default implementation delegates to :meth:`.Dialect.has_table`
+        for each name.  Dialects may override this to provide a more
+        efficient batch implementation.
+
+        This method serves as the underlying implementation of the
+        public facing :meth:`.Inspector.has_multi_table` method.
+
+        .. note:: This method is used internally by SQLAlchemy, and is
+           published so that third-party dialects may provide an
+           implementation. It is **not** the public API for checking for table
+           presence. Please use the :meth:`.Inspector.has_multi_table` method.
+
+        .. versionadded:: 2.1
+
+        """
+        for table_name in table_names:
+            yield table_name, self.has_table(
+                connection, table_name, schema, **kw
+            )
+
     def has_index(
         self,
         connection: Connection,

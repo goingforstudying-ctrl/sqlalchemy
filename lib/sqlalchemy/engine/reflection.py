@@ -416,7 +416,7 @@ class Inspector(inspection.Inspectable["Inspector"]):
 
         :param table_name: name of the table to check
         :param schema: schema name to query, if not the default schema.
-        :param \**kw: Additional keyword argument to pass to the dialect
+        :param \\**kw: Additional keyword argument to pass to the dialect
          specific implementation. See the documentation of the dialect
          in use for more information.
 
@@ -439,6 +439,41 @@ class Inspector(inspection.Inspectable["Inspector"]):
         with self._operation_context() as conn:
             return self.dialect.has_table(
                 conn, table_name, schema, info_cache=self.info_cache, **kw
+            )
+
+    def has_multi_table(
+        self,
+        table_names: Sequence[str],
+        schema: Optional[str] = None,
+        **kw: Any,
+    ) -> Dict[str, bool]:
+        r"""Return a dictionary indicating whether each of the given tables
+        exists in the backend.
+
+        This is equivalent to calling :meth:`.Inspector.has_table` for each
+        name, but dialects may implement a more efficient version that
+        checks many tables in a single database query.
+
+        :param table_names: sequence of table names to check
+        :param schema: schema name to query, if not the default schema.
+        :param \\**kw: Additional keyword argument to pass to the dialect
+         specific implementation. See the documentation of the dialect
+         in use for more information.
+
+        .. versionadded:: 2.1
+
+        .. seealso:: :meth:`.Inspector.has_table`
+
+        """
+        with self._operation_context() as conn:
+            return dict(
+                self.dialect.has_multi_table(
+                    conn,
+                    table_names,
+                    schema,
+                    info_cache=self.info_cache,
+                    **kw,
+                )
             )
 
     def has_sequence(
